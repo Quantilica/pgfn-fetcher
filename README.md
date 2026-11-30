@@ -44,7 +44,7 @@ quantilica pgfn check
 quantilica pgfn sync -o /data/pgfn
 
 # Converter acervo bruto para o Universal Hive Parquet Lake
-quantilica pgfn convert /data/pgfn /data/lake
+quantilica pgfn convert -i /data/pgfn --lake /data/lake
 ```
 
 ## Falha de descoberta
