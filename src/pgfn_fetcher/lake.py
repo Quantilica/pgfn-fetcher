@@ -13,6 +13,7 @@ import zipfile
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
+from typing import cast
 
 try:
     import polars as pl
@@ -49,13 +50,16 @@ ENCODINGS = {"sida": "cp1252", "previdenciario": "cp1252", "fgts": "cp1252"}
 _CHUNK = 1 << 20
 
 
-def _c1_passthrough(exc: UnicodeDecodeError) -> tuple[str, int]:
+def _c1_passthrough(err: UnicodeError) -> tuple[str, int]:
     """Bytes que o cp1252 deixa indefinidos (0x81, 0x8D, 0x8F, 0x90, 0x9D) viram o
     caractere de controle C1 de mesmo codigo (o mapeamento do latin-1): sem perda e
     sem U+FFFD. Qualquer outro erro continua sendo erro."""
-    if exc.encoding.lower().replace("-", "").replace("_", "") != "cp1252":
-        raise exc
-    return "".join(chr(b) for b in exc.object[exc.start : exc.end]), exc.end
+    # ``codecs.register_error`` entrega ``UnicodeError``; aqui so chega
+    # ``UnicodeDecodeError`` (o handler e do decodificador).
+    assert isinstance(err, UnicodeDecodeError)
+    if err.encoding.lower().replace("-", "").replace("_", "") != "cp1252":
+        raise err
+    return "".join(chr(b) for b in err.object[err.start : err.end]), err.end
 
 
 codecs.register_error("quantilica_c1", _c1_passthrough)
@@ -333,7 +337,9 @@ class PgfnLakeConverter:
 
         # Find current raw files
         all_raw_files = [f for f in input_path.rglob("*") if f.is_file()]
-        active_files = select_current(all_raw_files)
+        # ``select_current`` devolve o mesmo tipo que recebe; o TypeVar restrito a
+        # ``PurePath`` faz o pyright ler ``PurePath``.
+        active_files = cast("list[Path]", select_current(all_raw_files))
 
         for raw_file in active_files:
             if raw_file.name.endswith(".manifest.json"):
