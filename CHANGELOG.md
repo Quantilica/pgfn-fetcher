@@ -5,6 +5,12 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Alterado
+
+- O arquivo bruto do trimestre passa de `AAAA-T01` a `AAAA-T1`, sem zero à esquerda, como a norma do identificador já definia. Quem faz glob pelo nome antigo (`*_T01@*`) precisa ajustar; o conteúdo e o carimbo não mudam.
+
 ## [0.4.0] - 2026-11-28
 
 ### Adicionado

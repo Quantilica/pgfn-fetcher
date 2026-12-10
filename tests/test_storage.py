@@ -59,7 +59,25 @@ def test_path_for_entry_with_year_quarter() -> None:
 
     path = repo.path_for_entry(entry, last_modified=None)
 
-    assert path.name == f"test_dataset_2024-T01@{expected_stamp}.csv"
+    assert path.name == f"test_dataset_2024-T1@{expected_stamp}.csv"
+
+
+def test_path_for_entry_with_quarter_and_slug() -> None:
+    """Quarter token has no leading zero and keeps the slug after it."""
+    repo = DataRepository(Path("/tmp/test"))
+    entry = {
+        "group": "pgfn",
+        "base_id": "test_dataset",
+        "ext": "csv",
+        "year": 2024,
+        "quarter": 1,
+        "slug": "custom",
+    }
+    explicit_date = dt.date(2024, 3, 31)
+
+    path = repo.path_for_entry(entry, last_modified=explicit_date)
+
+    assert path.name == "test_dataset_2024-T1_custom@20240331.csv"
 
 
 def test_path_for_entry_with_year_only() -> None:
