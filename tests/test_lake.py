@@ -103,6 +103,42 @@ def test_convert_pgfn_datasets(tmp_path: Path) -> None:
     assert df_fgts["regiao_pgfn"][0] == "NA"
 
 
+def test_convert_le_o_token_de_trimestre_sem_zero(tmp_path: Path) -> None:
+    """O bruto ``AAAA-T1`` (nome novo) cai na partição do trimestre 1."""
+    raw_dir = tmp_path / "raw"
+    lake_dir = tmp_path / "lake"
+    lake_dir.mkdir()
+    csv_fgts = (
+        "CPF_CNPJ;NOME_DEVEDOR;ENTIDADE_RESPONSAVEL;VALOR_CONSOLIDADO\n"
+        "11223344000155;EMPRESA FGTS;CAIXA;8000,00\n"
+    )
+    destino = raw_dir / "fgts"
+    destino.mkdir(parents=True)
+    with zipfile.ZipFile(destino / "fgts_2024-T1@20241010.zip", "w") as zf:
+        zf.writestr("arquivo_lai_FGTS_NA_202403.csv", csv_fgts.encode("cp1252"))
+
+    res = converter.convert(raw_dir, lake_dir)
+    assert res.converted == 1
+    assert not res.errors
+    ds = lake_dir / "pgfn" / "fgts"
+    assert not check_dataset(ds)
+    assert list((ds / "ano=2024" / "trimestre=1").glob("*.parquet"))
+
+
+def test_extract_year_quarter_aceita_t1_e_t01() -> None:
+    from pgfn_fetcher.lake import _extract_year_quarter
+
+    assert _extract_year_quarter("/raw/pgfn/sida/sida_2024-T1@20241010.zip") == (
+        2024,
+        1,
+    )
+    assert _extract_year_quarter("/raw/pgfn/sida/sida_2024-T01@20241010.zip") == (
+        2024,
+        1,
+    )
+    assert _extract_year_quarter("sida_2020-T4@20210610.zip") == (2020, 4)
+
+
 def _lake_rows(dataset_dir: Path) -> pl.DataFrame:
     parts = sorted(dataset_dir.rglob("*.parquet"))
     return pl.concat([pl.read_parquet(p) for p in parts], how="diagonal")
