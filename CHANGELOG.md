@@ -7,6 +7,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+## [0.5.0] - 2026-12-16
+
 ### Adicionado
 
 - Regra de renomeação do bruto (`pgfn_fetcher.renomeacoes.renomear`, ponto de entrada `quantilica.renomeacoes`): mapeia `pgfn/<dataset>/<dataset>_AAAA-T0N@<carimbo>.zip` para `pgfn/<dataset>/<dataset>_AAAA-TN@<carimbo>.zip` em `sida`, `previdenciario` e `fgts`. Só o token do trimestre muda; o slug e o carimbo ficam, o sidecar `.manifest.json` acompanha o arquivo e o nome que já está na convenção não muda. Token antigo fora do padrão é recusado (`ValueError`). Testada com nomes reais.
