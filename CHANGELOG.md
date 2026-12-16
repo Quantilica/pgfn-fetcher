@@ -7,9 +7,17 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+### Adicionado
+
+- Regra de renomeação do bruto (`pgfn_fetcher.renomeacoes.renomear`, ponto de entrada `quantilica.renomeacoes`): mapeia `pgfn/<dataset>/<dataset>_AAAA-T0N@<carimbo>.zip` para `pgfn/<dataset>/<dataset>_AAAA-TN@<carimbo>.zip` em `sida`, `previdenciario` e `fgts`. Só o token do trimestre muda; o slug e o carimbo ficam, o sidecar `.manifest.json` acompanha o arquivo e o nome que já está na convenção não muda. Token antigo fora do padrão é recusado (`ValueError`). Testada com nomes reais.
+
 ### Alterado
 
-- O arquivo bruto do trimestre passa de `AAAA-T01` a `AAAA-T1`, sem zero à esquerda, como a norma do identificador já definia. Quem faz glob pelo nome antigo (`*_T01@*`) precisa ajustar; o conteúdo e o carimbo não mudam.
+- **Quebra:** o arquivo bruto do trimestre passa de `AAAA-T01` a `AAAA-T1`, sem zero à esquerda, como a norma do identificador já definia (a versão sobe para 0.5.0 por causa disso). Quem faz glob pelo nome antigo (`*_T01@*`) precisa ajustar; o conteúdo e o carimbo não mudam. O bruto gravado com o nome antigo é migrado pela regra de renomeação acima, e o `lake` lê os dois nomes (`T1` e `T01`).
+
+### Corrigido
+
+- O piso do `polars` do extra `analysis` sobe de `>=1.0.0` para `>=1.30.0`, a menor versão com a qual a suíte passa: o conversor lê o CSV com `scan_csv(infer_schema=False)`, que as versões anteriores não aceitam.
 
 ## [0.4.0] - 2026-11-28
 
@@ -107,4 +115,3 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - Suporte a `list`, `check`, `sync` e verificação de frescor via SDK `FetcherApp`.
 
 - Conversor Universal Hive Parquet Lake com `DatasetSpec` em `lake.py`.
-
