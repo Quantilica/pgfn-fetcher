@@ -50,6 +50,10 @@ pgfn = "pgfn_fetcher.plugin:app"
 pgfn = "pgfn_fetcher.lake:converter"
 
 
+[project.entry-points."quantilica.renomeacoes"]
+pgfn = "pgfn_fetcher.renomeacoes:renomear"
+
+
 [dependency-groups]
 dev = [
     "pyright>=1.1.400",

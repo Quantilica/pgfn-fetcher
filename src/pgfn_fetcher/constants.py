@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+SOURCE_ID = "pgfn"
+"""Identificador da fonte (primeira pasta do bruto)."""
+
 PGFN_BASE_URL = "https://dadosabertos.pgfn.gov.br"
 PGFN_START_YEAR = 2020
 
