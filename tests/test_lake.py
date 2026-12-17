@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import zipfile
+from decimal import Decimal
 from pathlib import Path
 
 import polars as pl
@@ -47,8 +48,8 @@ def test_convert_pgfn_datasets(tmp_path: Path) -> None:
     # 1. SIDA (cp1252, region 1)
     csv_sida = (
         "CPF_CNPJ;NOME_DEVEDOR;RECEITA_PRINCIPAL;VALOR_CONSOLIDADO\n"
-        "12345678000195;EMPRESA ABC;IRPJ;50000,50\n"
-        "XXX123.456XX;FULANO SILVA;MULTA;1500,00\n"
+        "12345678000195;EMPRESA ABC;IRPJ;50000.50\n"
+        "XXX123.456XX;FULANO SILVA;MULTA;1500.00\n"
     )
     zip_sida = sida_dir / "sida_2024-T3@20261101.zip"
     with zipfile.ZipFile(zip_sida, "w") as zf:
@@ -57,7 +58,7 @@ def test_convert_pgfn_datasets(tmp_path: Path) -> None:
     # 2. Previdenciário (cp1252, region 2)
     csv_prev = (
         "CPF_CNPJ;NOME_DEVEDOR;TIPO_CREDITO;VALOR_CONSOLIDADO\n"
-        "98765432000188;EMPRESA XYZ;PREVIDENCIARIO;25000,00\n"
+        "98765432000188;EMPRESA XYZ;PREVIDENCIARIO;25000.00\n"
     )
     zip_prev = prev_dir / "previdenciario_2024-T3@20261101.zip"
     with zipfile.ZipFile(zip_prev, "w") as zf:
@@ -66,7 +67,7 @@ def test_convert_pgfn_datasets(tmp_path: Path) -> None:
     # 3. FGTS (cp1252, region NA)
     csv_fgts = (
         "CPF_CNPJ;NOME_DEVEDOR;ENTIDADE_RESPONSAVEL;VALOR_CONSOLIDADO\n"
-        "11223344000155;EMPRESA FGTS;CAIXA;8000,00\n"
+        "11223344000155;EMPRESA FGTS;CAIXA;8000.00\n"
     )
     zip_fgts = fgts_dir / "fgts_2024-T3@20261101.zip"
     with zipfile.ZipFile(zip_fgts, "w") as zf:
@@ -83,8 +84,11 @@ def test_convert_pgfn_datasets(tmp_path: Path) -> None:
     (part_sida,) = list((ds_sida / "ano=2024" / "trimestre=3").glob("*.parquet"))
     df_sida = pl.read_parquet(part_sida)
     assert df_sida["cnpj_basico"].to_list() == ["12345678", None]
-    assert df_sida["regiao_pgfn"].to_list() == ["1", "1"]
-    assert df_sida["valor_consolidado"].to_list() == [50000.5, 1500.0]
+    assert df_sida["codigo_regiao_pgfn"].to_list() == ["1", "1"]
+    assert df_sida["valor_consolidado"].to_list() == [
+        Decimal("50000.50"),
+        Decimal("1500.00"),
+    ]
 
     # Verify Previdenciário
     ds_prev = lake_dir / "pgfn" / "previdenciario"
@@ -92,7 +96,7 @@ def test_convert_pgfn_datasets(tmp_path: Path) -> None:
     assert not errors_prev, f"check_dataset errors prev: {errors_prev}"
     (part_prev,) = list((ds_prev / "ano=2024" / "trimestre=3").glob("*.parquet"))
     df_prev = pl.read_parquet(part_prev)
-    assert df_prev["regiao_pgfn"][0] == "2"
+    assert df_prev["codigo_regiao_pgfn"][0] == "2"
 
     # Verify FGTS
     ds_fgts = lake_dir / "pgfn" / "fgts"
@@ -100,7 +104,7 @@ def test_convert_pgfn_datasets(tmp_path: Path) -> None:
     assert not errors_fgts, f"check_dataset errors fgts: {errors_fgts}"
     (part_fgts,) = list((ds_fgts / "ano=2024" / "trimestre=3").glob("*.parquet"))
     df_fgts = pl.read_parquet(part_fgts)
-    assert df_fgts["regiao_pgfn"][0] == "NA"
+    assert df_fgts["codigo_regiao_pgfn"][0] == "NA"
 
 
 def test_convert_le_o_token_de_trimestre_sem_zero(tmp_path: Path) -> None:
@@ -110,7 +114,7 @@ def test_convert_le_o_token_de_trimestre_sem_zero(tmp_path: Path) -> None:
     lake_dir.mkdir()
     csv_fgts = (
         "CPF_CNPJ;NOME_DEVEDOR;ENTIDADE_RESPONSAVEL;VALOR_CONSOLIDADO\n"
-        "11223344000155;EMPRESA FGTS;CAIXA;8000,00\n"
+        "11223344000155;EMPRESA FGTS;CAIXA;8000.00\n"
     )
     destino = raw_dir / "fgts"
     destino.mkdir(parents=True)
@@ -151,8 +155,8 @@ def _multi_member_zip(raw_dir: Path) -> Path:
         for regiao in (1, 2, 3):
             csv = (
                 header
-                + f"0234567800019{regiao};DEVEDOR AÇÃO {regiao};IRPJ;10,00\n"
-                + f"***.456.789-**;PESSOA {regiao};MULTA;20,50\n"
+                + f"0234567800019{regiao};DEVEDOR AÇÃO {regiao};IRPJ;10.00\n"
+                + f"***.456.789-**;PESSOA {regiao};MULTA;20.50\n"
             )
             zf.writestr(f"arquivo_lai_SIDA_{regiao}_202409.csv", csv.encode("cp1252"))
     return zip_path
@@ -175,13 +179,13 @@ def test_zip_multi_membro_preserva_todas_as_linhas(tmp_path: Path) -> None:
     assert not check_dataset(ds)
     df = _lake_rows(ds)
     assert df.height == 6
-    assert sorted(df["regiao_pgfn"].unique().to_list()) == ["1", "2", "3"]
+    assert sorted(df["codigo_regiao_pgfn"].unique().to_list()) == ["1", "2", "3"]
     # texto como texto: o zero a esquerda do CNPJ sobrevive e o cp1252 e decodificado
-    assert "02345678000191" in df["cpf_cnpj"].to_list()
+    assert "02345678000191" in df["cpf_cnpj_devedor"].to_list()
     assert "02345678" in df["cnpj_basico"].to_list()
     assert "DEVEDOR AÇÃO 2" in df["nome_devedor"].to_list()
     assert "�" not in "".join(df["nome_devedor"].to_list())
-    assert df["valor_consolidado"].sum() == 3 * 30.5
+    assert float(df["valor_consolidado"].sum()) == 3 * 30.5
 
     # idempotente: segunda rodada pula os 3 membros e nao reconta como convertido
     res2 = converter.convert(tmp_path / "raw", lake_dir)
@@ -197,7 +201,7 @@ def test_previdenciario_em_cp1252_preserva_os_acentos(tmp_path: Path) -> None:
     csv = (
         "CPF_CNPJ;NOME_DEVEDOR;TIPO_PESSOA;SITUACAO_INSCRICAO;VALOR_CONSOLIDADO\n"
         "98765432000188;EMPRESA A\u00c7\u00c3O LTDA;Pessoa f\u00edsica;"
-        "Em cobran\u00e7a;1,00\n"
+        "Em cobran\u00e7a;1.00\n"
     )
     with zipfile.ZipFile(raw_dir / "previdenciario_2024-T3@20261101.zip", "w") as zf:
         zf.writestr("arquivo_lai_PREV_1_202409.csv", csv.encode("cp1252"))
@@ -288,13 +292,13 @@ def test_sida_2026_t3_cnpj_formatado_e_valor_com_ponto(tmp_path: Path) -> None:
     assert res.converted == 2
     df = _lake_rows(lake_dir / "pgfn" / "sida")
     assert df.height == 4
-    pjs = df.filter(pl.col("cpf_cnpj") == "84.461.748/0001-81")
+    pjs = df.filter(pl.col("cpf_cnpj_devedor") == "84.461.748/0001-81")
     assert pjs["cnpj_basico"].to_list() == ["84461748"] * 2
     assert (
         df.filter(pl.col("tipo_pessoa") == "Pessoa física")["cnpj_basico"].null_count()
         == 2
     )
-    assert abs(df["valor_consolidado"].sum() - 2 * (3193.82 + 137954.52)) < 1e-6
+    assert abs(float(df["valor_consolidado"].sum()) - 2 * (3193.82 + 137954.52)) < 1e-6
     assert "Receita da dívida ativa - PIS" in df["receita_principal"].to_list()
 
 
@@ -321,9 +325,9 @@ def test_zip_prev_menos1_e_prev1_nao_colidem(tmp_path: Path) -> None:
     raw_dir = tmp_path / "raw" / "previdenciario"
     raw_dir.mkdir(parents=True)
     header = "CPF_CNPJ;NOME_DEVEDOR;TIPO_CREDITO;VALOR_CONSOLIDADO\n"
-    pequeno = header + "11111111000191;UNICO;PREVIDENCIARIO;1,00\n"
+    pequeno = header + "11111111000191;UNICO;PREVIDENCIARIO;1.00\n"
     grande = header + "".join(
-        f"2222222200019{i % 10};DEVEDOR {i};PREVIDENCIARIO;{i},00\n"
+        f"2222222200019{i % 10};DEVEDOR {i};PREVIDENCIARIO;{i}.00\n"
         for i in range(1, 6)
     )
     zip_path = raw_dir / "previdenciario_2026-T3@20261101.zip"

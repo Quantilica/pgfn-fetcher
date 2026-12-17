@@ -1,4 +1,13 @@
-"""Universal Hive Parquet Lake converter for pgfn-fetcher."""
+"""Universal Hive Parquet Lake converter for pgfn-fetcher.
+
+The Parquet is typed (``quantilica.schema_version`` 2). Each dataset (``sida``,
+``previdenciario``, ``fgts``) has a column contract, packaged as
+``contratos/<dataset_id>.columns.toml`` and read by :func:`contrato`: it names the
+lake columns, matches them to the CSV headers (``nome_na_fonte``, with the two eras
+of the UF column) and says how each one is parsed (``DD/MM/AAAA`` dates, dot
+decimals, ``SIM``/``NAO`` flags). A CSV column the contract does not declare is an
+error; so is a value that does not parse, beyond the contract's tolerance.
+"""
 
 from __future__ import annotations
 
@@ -12,13 +21,17 @@ import unicodedata
 import zipfile
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from functools import cache
+from importlib import resources
 from pathlib import Path
 from typing import cast
 
 try:
     import polars as pl
     from quantilica.analytics.lake import ConvertResult, LakeWriter, output_id
+    from quantilica.analytics.schema import DataContract
     from quantilica.core.lake import (
+        SCHEMA_VERSION,
         DatasetDescriptor,
         composite_file_key,
         partition_types_for,
@@ -31,8 +44,42 @@ except ImportError as exc:
         "--index https://index.quantilica.com/simple/"
     ) from exc
 
+from pgfn_fetcher import __version__
+
 SOURCE_ID = "pgfn"
 DATASETS = ["sida", "previdenciario", "fgts"]
+
+CONTRACTS_PACKAGE = "pgfn_fetcher"
+CONTRACTS_DIR = "contratos"
+CONTRACT_SUFFIX = ".columns.toml"
+
+#: Colunas que o conversor acrescenta (não existem no CSV da fonte); o contrato as
+#: declara com estes mesmos nomes em ``nome_na_fonte``.
+COLUNA_CNPJ_BASICO = "cnpj_basico"
+COLUNA_REGIAO = "codigo_regiao_pgfn"
+
+
+@cache
+def contrato(dataset_id: str) -> DataContract:
+    """Return the packaged column contract of ``dataset_id`` (cached).
+
+    The contract is ``contratos/<dataset_id>.columns.toml`` inside the package,
+    read through :mod:`importlib.resources` so it also works from a wheel.
+
+    Raises:
+        FileNotFoundError: The dataset has no packaged contract.
+        ContratoInvalido: The contract breaks the rules of a typed contract.
+    """
+    resource = (
+        resources.files(CONTRACTS_PACKAGE)
+        / CONTRACTS_DIR
+        / f"{dataset_id}{CONTRACT_SUFFIX}"
+    )
+    if not resource.is_file():
+        raise FileNotFoundError(
+            f"sem contrato de colunas empacotado para {dataset_id!r}"
+        )
+    return DataContract.from_toml(resource.read_text(encoding="utf-8"))
 
 
 def _norm_col(col_name: str) -> str:
@@ -191,14 +238,18 @@ def _match_pgfn_dataset(filename: str) -> str:
     return DATASET_DESCONHECIDO
 
 
-def _member_frame(
-    csv_path: Path, member_name: str, partitions: dict[str, int]
-) -> pl.LazyFrame | None:
+#: CNPJ sem pontuação: 14 posições, dígitos e letras (o CNPJ alfanumérico).
+_CNPJ_14 = r"^[0-9A-Z]{14}$"
+
+
+def _member_frame(csv_path: Path, member_name: str) -> pl.LazyFrame | None:
     """Plano lazy (streaming) de um membro, ou ``None`` se so tiver cabecalho.
 
-    Todas as colunas sao lidas como texto (``infer_schema=False``): um CNPJ com
-    zero a esquerda nao pode virar inteiro, e a tipagem nao depende de quantas
-    linhas a inferencia viu. So ``valor_consolidado`` e convertido (virgula decimal).
+    Todas as colunas saem como texto, com o cabecalho cru da fonte
+    (``infer_schema=False``): um CNPJ com zero a esquerda nao pode virar inteiro, e
+    nomes e tipos finais vem do contrato (``write_polars(contract=...)``), que
+    renomeia e converte datas, valores e indicadores. O conversor so acrescenta o que
+    nao esta no CSV: ``cnpj_basico`` e ``codigo_regiao_pgfn`` (nome do membro).
     """
     lf = pl.scan_csv(
         csv_path,
@@ -209,35 +260,22 @@ def _member_frame(
     if lf.head(1).collect().height == 0:
         return None
     columns = lf.collect_schema().names()
-    lf = lf.rename({c: _norm_col(c) for c in columns})
-    names = [_norm_col(c) for c in columns]
 
-    lf = lf.with_columns(pl.lit(_extract_region(member_name)).alias("regiao_pgfn"))
+    lf = lf.with_columns(pl.lit(_extract_region(member_name)).alias(COLUNA_REGIAO))
 
-    # CNPJ basico para pessoas juridicas: 14 digitos depois de tirar a pontuacao.
+    # CNPJ basico para pessoas juridicas: 14 posicoes depois de tirar a pontuacao.
     # O SIDA de 2026-T3 traz "84.461.748/0001-81"; trimestres antigos, so digitos.
-    # CPF mascarado ("XXX735.623XX") tem 6 digitos e fica sem cnpj_basico.
-    if "cpf_cnpj" in names:
-        digitos = pl.col("cpf_cnpj").str.replace_all(r"\D", "")
+    # CPF mascarado ("XXX735.623XX") tem 11 posicoes e fica sem cnpj_basico.
+    cpf_cnpj = next((c for c in columns if _norm_col(c) == "cpf_cnpj"), None)
+    if cpf_cnpj is not None:
+        limpo = pl.col(cpf_cnpj).str.replace_all(r"[.\-/\s]", "")
         lf = lf.with_columns(
-            pl.when(digitos.str.len_chars() == 14)
-            .then(digitos.str.slice(0, 8))
+            pl.when(limpo.str.contains(_CNPJ_14))
+            .then(limpo.str.slice(0, 8))
             .otherwise(None)
-            .alias("cnpj_basico")
+            .alias(COLUNA_CNPJ_BASICO)
         )
-
-    if "valor_consolidado" in names:
-        lf = lf.with_columns(
-            pl.col("valor_consolidado")
-            .str.replace(",", ".", literal=True)
-            .cast(pl.Float64, strict=False)
-            .alias("valor_consolidado")
-        )
-
-    return lf.with_columns(
-        pl.lit(partitions["ano"]).cast(pl.Int32).alias("ano"),
-        pl.lit(partitions["trimestre"]).cast(pl.Int32).alias("trimestre"),
-    )
+    return lf
 
 
 def _tem_linhas(fh) -> bool:  # noqa: ANN001
@@ -273,7 +311,10 @@ def _membros_com_dados(raw_file: Path, names: list[str | None]) -> list[str | No
 
 
 def _saidas_em_dia(
-    writer: LakeWriter, raw_file: Path, partitions: dict[str, int]
+    writer: LakeWriter,
+    raw_file: Path,
+    partitions: dict[str, int],
+    contract_version: int,
 ) -> int | None:
     """Quantas saidas do bruto ja estao no lake, sem abrir o bruto; ``None`` se faltam.
 
@@ -282,14 +323,29 @@ def _saidas_em_dia(
     Uma conversao interrompida, um membro que falhou ou um Parquet gravado antes da
     declaracao deixam o bruto incompleto, e ele e aberto e convertido como antes.
     A particao do nome e conferida: se ela mudou, as saidas declaradas nao servem.
+    Um Parquet gravado sem o contrato (versao anterior do conversor) ou com outra
+    ``contract_version`` nao conta: o bruto e reconvertido.
     """
-    if writer.force or not writer.origin_complete(raw_file):
+    if writer.force or not writer.origin_complete(
+        raw_file, contract_version=contract_version
+    ):
         return None
-    saidas = writer.origin_outputs(raw_file)
+    saidas = writer.origin_outputs(raw_file, contract_version=contract_version)
     prefixo = output_id(partitions, "")
     if not saidas or not all(o.startswith(prefixo) for o in saidas):
         return None
     return len(saidas)
+
+
+def _one_line(exc: BaseException, limit: int = 1500) -> str:
+    """The error message on one line, so a cast failure keeps its column and examples.
+
+    The writer's message for a failed cast lists the columns on the lines after the
+    first; keeping only the first would hide which column broke.
+    """
+    parts = [line.strip() for line in str(exc).splitlines() if line.strip()]
+    text = " ".join(parts) if parts else repr(exc)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 class PgfnLakeConverter:
@@ -330,6 +386,7 @@ class PgfnLakeConverter:
                 alias=ds,
                 partition_keys=["ano", "trimestre"],
                 partition_types=partition_types_for(["ano", "trimestre"]),
+                schema_version=SCHEMA_VERSION,
             )
             writers[ds] = LakeWriter(
                 lake_path / self.source_id / ds, descriptor, force=force
@@ -375,7 +432,9 @@ class PgfnLakeConverter:
             # montagem lenta); ``skipped`` e o numero de saidas, as que o laco
             # abaixo contaria.
             try:
-                em_dia = _saidas_em_dia(writer, raw_file, partitions)
+                em_dia = _saidas_em_dia(
+                    writer, raw_file, partitions, contrato(ds_id).version
+                )
             except Exception as exc:  # noqa: BLE001 - na duvida, converte como antes
                 # Sidecar nao confiavel e bruto ilegivel: o hash levanta. A pre-checagem
                 # e so otimizacao; o caminho completo registra o erro como sempre.
@@ -425,12 +484,13 @@ class PgfnLakeConverter:
                         raw_file,
                         partitions=partitions,
                         file_key_name=key,
+                        contract=contrato(ds_id),
                         origin_outputs=declaradas,
                     ):
                         res.skipped += 1
                         continue
                     with _member_as_utf8(raw_file, name, enc) as csv_path:
-                        lf = _member_frame(csv_path, name or raw_file.name, partitions)
+                        lf = _member_frame(csv_path, name or raw_file.name)
                         if lf is None:
                             continue
                         written = writer.write_polars(
@@ -438,6 +498,8 @@ class PgfnLakeConverter:
                             src=raw_file,
                             partitions=partitions,
                             file_key_name=key,
+                            contract=contrato(ds_id),
+                            converter=f"pgfn-fetcher {__version__}",
                             origin_outputs=declaradas,
                         )
                     if written.status == "skipped":
@@ -446,7 +508,8 @@ class PgfnLakeConverter:
                         res.converted += 1
                 except Exception as exc:
                     res.errors.append(
-                        f"Erro ao converter PGFN {label} em {raw_file.name}: {exc}"
+                        f"Erro ao converter PGFN {label} em {raw_file.name}: "
+                        f"{_one_line(exc)}"
                     )
 
         return res

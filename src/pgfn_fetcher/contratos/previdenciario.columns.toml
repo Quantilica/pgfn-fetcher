@@ -1,0 +1,110 @@
+# Contrato de colunas do dataset pgfn/previdenciario (Dívida ativa previdenciária).
+
+[dataset]
+id = "previdenciario"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "cpf_cnpj_devedor"
+nome_na_fonte = ["CPF_CNPJ"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "CPF ou CNPJ do devedor, como a fonte publica, sem máscara nem separação no lake: o CNPJ vem formatado (99.999.999/9999-99, 18 caracteres) e o CPF vem mascarado (XXX999.999XX, 12 caracteres), de modo que a coluna mistura os dois formatos. Para a raiz do CNPJ use cnpj_basico."
+
+[[coluna]]
+nome = "tipo_pessoa"
+nome_na_fonte = ["TIPO_PESSOA"]
+tipo = "string"
+descricao = "Natureza do devedor: Pessoa física ou Pessoa jurídica."
+
+[[coluna]]
+nome = "tipo_devedor"
+nome_na_fonte = ["TIPO_DEVEDOR"]
+tipo = "string"
+descricao = "Papel do devedor na inscrição; nas fotografias publicadas todos são Principal (escrito PRINCIPAL em alguns trimestres do SIDA)."
+
+[[coluna]]
+nome = "nome_devedor"
+nome_na_fonte = ["NOME_DEVEDOR"]
+tipo = "string"
+descricao = "Nome da pessoa física ou razão social da pessoa jurídica, como a fonte publica."
+
+[[coluna]]
+nome = "sigla_uf_unidade_responsavel"
+nome_na_fonte = ["UF_UNIDADE_RESPONSAVEL"]
+tipo = "string"
+descricao = "UF da unidade responsável pela inscrição, só nos trimestres até 2022-T3 (nula nos demais); a fonte usa NA quando não há UF."
+
+[[coluna]]
+nome = "sigla_uf_devedor"
+nome_na_fonte = ["UF_DEVEDOR"]
+tipo = "string"
+descricao = "UF do devedor, só nos trimestres desde 2022-T4 (nula nos anteriores); a fonte usa Si quando não há informação. Não é a UF da unidade responsável."
+
+[[coluna]]
+nome = "nome_unidade_responsavel"
+nome_na_fonte = ["UNIDADE_RESPONSAVEL"]
+tipo = "string"
+descricao = "Nome da unidade responsável pela inscrição, como a fonte publica (em geral o nome de uma UF ou uma região da PGFN, como 3ª REGIÃO)."
+
+[[coluna]]
+nome = "numero_inscricao"
+nome_na_fonte = ["NUMERO_INSCRICAO"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Número da inscrição em dívida ativa, como texto para preservar zeros à esquerda e prefixos de letras."
+
+[[coluna]]
+nome = "tipo_situacao_inscricao"
+nome_na_fonte = ["TIPO_SITUACAO_INSCRICAO"]
+tipo = "string"
+descricao = "Grupo da situação da inscrição (por exemplo, Em cobrança, Benefício Fiscal, Garantia)."
+
+[[coluna]]
+nome = "situacao_inscricao"
+nome_na_fonte = ["SITUACAO_INSCRICAO"]
+tipo = "string"
+descricao = "Situação detalhada da inscrição (por exemplo, INSCRITA, AJUIZADA, ATIVA AJUIZADA); a lista muda entre trimestres."
+
+[[coluna]]
+nome = "tipo_credito"
+nome_na_fonte = ["TIPO_CREDITO"]
+tipo = "string"
+descricao = "Tipo do crédito previdenciário da inscrição, como a fonte publica."
+
+[[coluna]]
+nome = "data_inscricao"
+nome_na_fonte = ["DATA_INSCRICAO"]
+tipo = "date"
+formato = "dmy"
+descricao = "Data da inscrição em dívida ativa."
+
+[[coluna]]
+nome = "foi_ajuizada"
+nome_na_fonte = ["INDICADOR_AJUIZADO"]
+tipo = "bool"
+verdadeiro = ["SIM"]
+falso = ["NAO"]
+descricao = "Indica se a cobrança da inscrição foi ajuizada (SIM) ou não (NAO)."
+
+[[coluna]]
+nome = "valor_consolidado"
+nome_na_fonte = ["VALOR_CONSOLIDADO"]
+tipo = "decimal(18,2)"
+separador_decimal = "."
+unidade = "R$"
+descricao = "Valor consolidado da inscrição na data da fotografia, em reais, com duas casas decimais."
+
+[[coluna]]
+nome = "cnpj_basico"
+nome_na_fonte = ["cnpj_basico"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Raiz de oito dígitos do CNPJ, derivada de cpf_cnpj_devedor pelo conversor (não existe no arquivo da fonte); nula para pessoa física, cujo CPF vem mascarado."
+
+[[coluna]]
+nome = "codigo_regiao_pgfn"
+nome_na_fonte = ["codigo_regiao_pgfn"]
+tipo = "string"
+descricao = "Código tirado do nome do CSV dentro do ZIP da fonte (não existe no conteúdo do arquivo): número da região da PGFN (1 a 6), -9 ou NA. Não é confiável como região: nos CSVs por UF anteriores a 2022-T4 quase todos recebem 1."

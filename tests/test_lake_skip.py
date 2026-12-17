@@ -18,12 +18,13 @@ import pgfn_fetcher.lake as lake_mod
 from pgfn_fetcher.lake import converter
 
 _HEADER = "CPF_CNPJ;NOME_DEVEDOR;RECEITA_PRINCIPAL;VALOR_CONSOLIDADO\n"
+_HEADER_PREV = "CPF_CNPJ;NOME_DEVEDOR;TIPO_CREDITO;VALOR_CONSOLIDADO\n"
 
 
 def _zip(path: Path, regioes: tuple[int, ...] = (1, 2, 3), extra: str = "") -> None:
     with zipfile.ZipFile(path, "w") as zf:
         for r in regioes:
-            csv = _HEADER + f"0234567800019{r};DEVEDOR AÇÃO {r};IRPJ;10,00\n" + extra
+            csv = _HEADER + f"0234567800019{r};DEVEDOR AÇÃO {r};IRPJ;10.00\n" + extra
             zf.writestr(f"arquivo_lai_SIDA_{r}_202409.csv", csv.encode("cp1252"))
 
 
@@ -53,7 +54,7 @@ def _bruto(tmp_path: Path) -> Path:
     ) as zf:
         zf.writestr(
             "arquivo_lai_PREV_1_202409.csv",
-            (_HEADER + "02345678000195;PREV;FGTS;5,00\n").encode("cp1252"),
+            (_HEADER_PREV + "02345678000195;PREV;FGTS;5.00\n").encode("cp1252"),
         )
     _sidecars(raw)
     return raw
@@ -176,7 +177,7 @@ def test_bruto_alterado_no_lugar_reconverte(tmp_path: Path) -> None:
     raw, lake = _bruto(tmp_path), tmp_path / "lake"
     converter.convert(raw, lake, datasets=["sida"])
 
-    _zip(raw / "sida" / "sida_2024-T3@20261101.zip", extra="***.456.789-**;X;M;1,00\n")
+    _zip(raw / "sida" / "sida_2024-T3@20261101.zip", extra="***.456.789-**;X;M;1.00\n")
     r = converter.convert(raw, lake, datasets=["sida"])
     assert (r.converted, r.skipped, r.errors) == (3, 0, [])
 
@@ -197,7 +198,7 @@ def _um_zip(path: Path, membros: dict[str, str]) -> None:
 
 
 def _linha(n: int) -> str:
-    return _HEADER + f"0234567800019{n};DEVEDOR {n};IRPJ;10,00\n"
+    return _HEADER + f"0234567800019{n};DEVEDOR {n};IRPJ;10.00\n"
 
 
 def _raw_sida(tmp_path: Path, membros: dict[str, str]) -> Path:
@@ -214,10 +215,10 @@ def test_conversao_interrompida_completa_na_rodada_seguinte(
     raw, lake = _bruto(tmp_path), tmp_path / "lake"
     original = lake_mod._member_frame
 
-    def falha_no_segundo(csv_path, member_name, partitions):  # noqa: ANN001, ANN202
+    def falha_no_segundo(csv_path, member_name):  # noqa: ANN001, ANN202
         if "_2_" in member_name:
             raise RuntimeError("disco cheio")
-        return original(csv_path, member_name, partitions)
+        return original(csv_path, member_name)
 
     monkeypatch.setattr(lake_mod, "_member_frame", falha_no_segundo)
     r1 = converter.convert(raw, lake, datasets=["sida"])
