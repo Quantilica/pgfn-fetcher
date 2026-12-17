@@ -1,119 +1,155 @@
 {
   "fonte": "pgfn",
   "dataset": "fgts",
-  "gerado_em": "2026-11-09T14:07:30+00:00",
+  "gerado_em": "2026-12-17T10:37:37+00:00",
   "particoes": [
     "ano",
     "trimestre"
   ],
   "colunas": [
     {
-      "nome": "cpf_cnpj",
+      "nome": "cpf_cnpj_devedor",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
       "nome": "tipo_pessoa",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
       "nome": "tipo_devedor",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
       "nome": "nome_devedor",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
-      "nome": "uf_unidade_responsavel",
+      "nome": "sigla_uf_unidade_responsavel",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2022-T3"
     },
     {
-      "nome": "unidade_responsavel",
+      "nome": "sigla_uf_devedor",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2022-T4",
+      "periodo_fim": "2026-T3"
     },
     {
-      "nome": "entidade_responsavel",
+      "nome": "nome_unidade_responsavel",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
-      "nome": "unidade_inscricao",
+      "nome": "nome_entidade_responsavel",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
+    },
+    {
+      "nome": "nome_unidade_inscricao",
+      "tipos": [
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
       "nome": "numero_inscricao",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
       "nome": "tipo_situacao_inscricao",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
       "nome": "situacao_inscricao",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
       "nome": "receita_principal",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
       "nome": "data_inscricao",
       "tipos": [
-        "large_string"
-      ]
+        "date32[day]"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
-      "nome": "indicador_ajuizado",
+      "nome": "foi_ajuizada",
       "tipos": [
-        "large_string"
-      ]
+        "bool"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
       "nome": "valor_consolidado",
       "tipos": [
-        "double"
-      ]
-    },
-    {
-      "nome": "regiao_pgfn",
-      "tipos": [
-        "large_string"
-      ]
+        "decimal128(18, 2)"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
       "nome": "cnpj_basico",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     },
     {
-      "nome": "uf_devedor",
+      "nome": "codigo_regiao_pgfn",
       "tipos": [
-        "large_string"
-      ]
+        "string"
+      ],
+      "periodo_inicio": "2020-T1",
+      "periodo_fim": "2026-T3"
     }
   ],
   "arquivos": 42

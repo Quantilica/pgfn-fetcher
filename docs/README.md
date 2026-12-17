@@ -25,7 +25,7 @@ Os três conjuntos listam devedores pelo CPF ou CNPJ e pelo nome. A PGFN mascara
 
 ## Como os conjuntos se relacionam
 
-- Os três conjuntos têm quase as mesmas colunas e a mesma estrutura de inscrição; mudam a receita (`receita_principal` ou `tipo_credito`) e, no FGTS, as colunas da entidade responsável e da unidade de inscrição.
+- Os três conjuntos têm quase as mesmas colunas e a mesma estrutura de inscrição; mudam a receita (`receita_principal` ou `tipo_credito`) e, no FGTS, as colunas da entidade responsável e da unidade de inscrição. As colunas chegam ao lake tipadas, com nomes descritivos em português: a data da inscrição como `date`, o valor consolidado como `decimal(18,2)` e o indicador de ajuizamento como lógico; o dicionário de cada coluna (nome na fonte, tipo, descrição) está na tabela Variáveis de cada página e deriva do contrato de colunas do fetcher.
 - Um mesmo devedor pode ter inscrições nos três conjuntos; cada inscrição pertence a um só deles.
 
 ## Quebras que valem para mais de um conjunto

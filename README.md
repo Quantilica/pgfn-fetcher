@@ -47,6 +47,19 @@ quantilica pgfn sync -o /data/pgfn
 quantilica pgfn convert -i /data/pgfn --lake /data/lake
 ```
 
+## Parquet tipado e contrato de colunas
+
+O Parquet do lake é **tipado** e tem nomes descritivos em português (`CPF_CNPJ` → `cpf_cnpj_devedor`; `UNIDADE_RESPONSAVEL` → `nome_unidade_responsavel`; `INDICADOR_AJUIZADO` → `foi_ajuizada`). `data_inscricao` vira `date`, `valor_consolidado` vira `decimal(18,2)` exato e `foi_ajuizada` vira lógica; documentos, números de inscrição e nomes continuam texto. As partições `ano` e `trimestre` ficam no caminho, não dentro do Parquet.
+
+Cada dataset (`sida`, `previdenciario`, `fgts`) tem um contrato de colunas, um arquivo `contratos/<dataset_id>.columns.toml` empacotado com o fetcher. Ele é a fonte única de nomes e tipos: diz o nome da coluna no lake, o nome (ou nomes, por era) na fonte, o tipo, o formato da data, a descrição e a unidade, que alimentam a documentação. O conversor o lê por `pgfn_fetcher.lake.contrato(dataset_id)` e o aplica na escrita; o rodapé do arquivo registra `quantilica.schema_version`, `quantilica.contract.version` e a contagem de valores que viraram nulo por falha de conversão (`quantilica.cast_nulls`).
+
+- Uma coluna do CSV que o contrato não declara **faz a conversão do arquivo falhar**, com o nome da coluna na mensagem: declare-a no contrato (e suba `contract_version`) antes de reconverter.
+- Um valor que não converte para o tipo derruba o arquivo quando passa de 0,1% das linhas; abaixo disso vira nulo e é contado no rodapé. Antes, um `valor_consolidado` ilegível virava nulo sem aviso.
+- `valor_consolidado` é decimal com 18 dígitos e duas casas, na fonte com ponto decimal; um valor acima de 10^16 reais ou com vírgula decimal falha a conversão.
+- `cpf_cnpj_devedor` guarda o documento como a fonte publica, sem máscara nem separação: CNPJ formatado (18 caracteres) e CPF mascarado (12 caracteres) na mesma coluna. `cnpj_basico` (raiz do CNPJ) e `codigo_regiao_pgfn` (tirado do nome do CSV) são acrescentadas pelo conversor.
+- A UF do devedor (`sigla_uf_devedor`, desde 2022-T4) e a UF da unidade responsável (`sigla_uf_unidade_responsavel`, até 2022-T3) são colunas distintas: cada arquivo traz as duas, e a que não existe na era fica nula.
+- Mudar a versão do contrato (`contract_version`) faz o próximo `convert` reconverter os arquivos, sem `--force`.
+
 ## Falha de descoberta
 
 O catálogo vem da listagem real do site da PGFN. Um trimestre cujo arquivo de um

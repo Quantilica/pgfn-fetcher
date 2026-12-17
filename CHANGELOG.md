@@ -7,6 +7,19 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Contrato de colunas por dataset** (`src/pgfn_fetcher/contratos/<dataset_id>.columns.toml`, empacotado com o fetcher e lido por `pgfn_fetcher.lake.contrato()`): nomes descritivos, nome na fonte (com as duas eras da coluna de UF), tipo, formato, descrição e unidade de cada coluna de `sida`, `previdenciario` e `fgts`. A tabela Variáveis das páginas em `docs/datasets/` passa a derivar dele.
+
+### Alterado
+
+- **BREAKING (para quem lê o lake): o Parquet passa a ser tipado e os nomes de várias colunas mudam** (`contract_version` 2, `quantilica.schema_version` 2). `data_inscricao` vira `date`, `valor_consolidado` vira `decimal(18,2)` (era `double`) e `indicador_ajuizado` vira a coluna lógica `foi_ajuizada`. Renomeadas: `cpf_cnpj` → `cpf_cnpj_devedor`, `uf_unidade_responsavel` → `sigla_uf_unidade_responsavel`, `uf_devedor` → `sigla_uf_devedor`, `unidade_responsavel` → `nome_unidade_responsavel`, `regiao_pgfn` → `codigo_regiao_pgfn` e, no `fgts`, `entidade_responsavel` → `nome_entidade_responsavel` e `unidade_inscricao` → `nome_unidade_inscricao`. Um lake gerado por versões anteriores precisa ser reconstruído (`convert --force` não basta: misturaria colunas antigas e novas).
+- `valor_consolidado` ilegível deixa de virar nulo em silêncio: acima de 0,1% das linhas do arquivo a conversão falha, com a coluna na mensagem; abaixo disso o valor vira nulo e a contagem fica em `quantilica.cast_nulls`. Um valor com vírgula decimal (a fonte usa ponto) conta como falha, em vez de ser trocado por ponto.
+- Uma coluna do CSV que o contrato não declara faz a conversão do arquivo falhar, com o nome da coluna na mensagem; antes ela era gravada como texto.
+- O conteúdo do CSV chega ao motor com o cabeçalho cru e sem as colunas `ano` e `trimestre` (que já eram chaves de partição); `cnpj_basico` passa a reconhecer também o CNPJ alfanumérico (14 posições com letras) depois de tirar a pontuação.
+- O extra `analysis` passa a depender de um `quantilica-analytics` (e de um `quantilica-core`) com contrato de colunas tipado (`DataContract.from_toml`, `SCHEMA_VERSION`); os pisos de versão são fixados na release.
+- A mensagem de erro de conversão de um arquivo passa a ficar em uma linha, com a coluna que falhou e os exemplos do motor.
+
 ## [0.5.0] - 2026-12-16
 
 ### Adicionado

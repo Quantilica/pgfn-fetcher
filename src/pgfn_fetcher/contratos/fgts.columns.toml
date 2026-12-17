@@ -22,7 +22,7 @@ descricao = "Natureza do devedor: Pessoa física ou Pessoa jurídica."
 nome = "tipo_devedor"
 nome_na_fonte = ["TIPO_DEVEDOR"]
 tipo = "string"
-descricao = "Papel do devedor na inscrição; nas fotografias publicadas todos são Principal (escrito PRINCIPAL em alguns trimestres do SIDA)."
+descricao = "Papel do devedor na inscrição; nas fotografias publicadas todos são Principal."
 
 [[coluna]]
 nome = "nome_devedor"

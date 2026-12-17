@@ -16,11 +16,11 @@ dataset:
   unidades_de_medida:
     valor_consolidado: R$
   dados_pessoais:
-    - {coluna: cpf_cnpj, categoria: "CPF mascarado (pessoa física) ou CNPJ (pessoa jurídica)"}
+    - {coluna: cpf_cnpj_devedor, categoria: "CPF mascarado (pessoa física) ou CNPJ (pessoa jurídica)"}
     - {coluna: cnpj_basico, categoria: "raiz do CNPJ (pessoa jurídica)"}
     - {coluna: nome_devedor, categoria: "nome de pessoa física ou razão social"}
-    - {coluna: uf_devedor, categoria: "UF do devedor"}
-    - {coluna: uf_unidade_responsavel, categoria: "UF da unidade responsável"}
+    - {coluna: sigla_uf_devedor, categoria: "UF do devedor"}
+    - {coluna: sigla_uf_unidade_responsavel, categoria: "UF da unidade responsável"}
   eras:
     - {desde: 2022-10, mudanca: "a coluna UF_UNIDADE_RESPONSAVEL passa a se chamar UF_DEVEDOR e os CSVs passam de um por UF a um por região da PGFN"}
   revisado_em: 2026-11-09
@@ -53,7 +53,7 @@ Inscrições em dívida ativa da União referentes a contribuições ao Fundo de
 | Chave | `ano`, `trimestre`, `numero_inscricao` |
 | Colunas | 18 |
 | Unidades de medida | `valor_consolidado`: R$ |
-| Dados pessoais | `cpf_cnpj` (CPF mascarado (pessoa física) ou CNPJ (pessoa jurídica)); `cnpj_basico` (raiz do CNPJ (pessoa jurídica)); `nome_devedor` (nome de pessoa física ou razão social); `uf_devedor` (UF do devedor); `uf_unidade_responsavel` (UF da unidade responsável) |
+| Dados pessoais | `cpf_cnpj_devedor` (CPF mascarado (pessoa física) ou CNPJ (pessoa jurídica)); `cnpj_basico` (raiz do CNPJ (pessoa jurídica)); `nome_devedor` (nome de pessoa física ou razão social); `sigla_uf_devedor` (UF do devedor); `sigla_uf_unidade_responsavel` (UF da unidade responsável) |
 | Eras | 2022-10: a coluna UF_UNIDADE_RESPONSAVEL passa a se chamar UF_DEVEDOR e os CSVs passam de um por UF a um por região da PGFN |
 | Revisado em | 2026-11-09 |
 | Versão do fetcher | 0.2.2 |
@@ -69,7 +69,7 @@ Inscrições em dívida ativa da União referentes a contribuições ao Fundo de
 
 - Uma linha por inscrição. Nas fotografias examinadas, todos os devedores são `Principal` e o número de inscrição não se repete: 441.310 linhas em 2020-T1, 422.766 em 2022-T4 e 552.079 em 2026-T3.
 - Uma minoria dos devedores é pessoa física: 2.538 (2020-T1) e 2.621 (2026-T3).
-- `entidade_responsavel` indica a entidade que cuida da inscrição: `PGFN` ou `CAIXA` (em 2026-T3, 422.972 e 129.107 linhas).
+- `nome_entidade_responsavel` indica a entidade que cuida da inscrição: `PGFN` ou `CAIXA` (em 2026-T3, 422.972 e 129.107 linhas).
 - `receita_principal` tem dois valores: `Contribuições FGTS` e `Contribuições LC110 (FGTS)`.
 - Valor consolidado total em 2026-T3: R$ 70,1 bi (2020-T1: R$ 37,0 bi; 2022-T4: R$ 46,3 bi; conferido em 2026-11-09).
 
@@ -79,41 +79,44 @@ A fonte não publica dicionário. As descrições abaixo vêm dos nomes das colu
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `cpf_cnpj` | `CPF_CNPJ` | texto | CPF mascarado ou CNPJ do devedor. CPF: `XXX999.999XX`; CNPJ: `99.999.999/9999-99` | — | todo |
-| `tipo_pessoa` | `TIPO_PESSOA` | texto | Natureza do devedor | `Pessoa física`, `Pessoa jurídica` | todo |
-| `tipo_devedor` | `TIPO_DEVEDOR` | texto | Papel do devedor na inscrição; só `Principal` nas fotografias examinadas | `Principal` | todo |
-| `nome_devedor` | `NOME_DEVEDOR` | texto | Nome da pessoa física ou razão social | — | todo |
-| `uf_unidade_responsavel` | `UF_UNIDADE_RESPONSAVEL` | texto | UF da unidade responsável pela inscrição; `NA` para as inscrições da Caixa em 2020-T1 | sigla ou `NA` | até 2022-T3 |
-| `uf_devedor` | `UF_DEVEDOR` | texto | UF do devedor | sigla | desde 2022-T4 |
-| `unidade_responsavel` | `UNIDADE_RESPONSAVEL` | texto | Unidade responsável (por exemplo, o nome da UF) | — | todo |
-| `entidade_responsavel` | `ENTIDADE_RESPONSAVEL` | texto | Entidade responsável pela inscrição | `PGFN`, `CAIXA` | todo |
-| `unidade_inscricao` | `UNIDADE_INSCRICAO` | texto | Unidade de inscrição; nome da UF em 2020-T1 e 2022-T4; em 2026-T3, nome da UF ou região (`1ª REGIÃO`, `4ª REGIÃO`...) | — | todo |
-| `numero_inscricao` | `NUMERO_INSCRICAO` | texto | Número da inscrição; nos exemplos observados começa por `FG` ou `CS`, seguido da sigla da UF e do ano | — | todo |
-| `tipo_situacao_inscricao` | `TIPO_SITUACAO_INSCRICAO` | texto | Grupo da situação | `Em cobrança`, `Benefício Fiscal`, `Garantia`, `Não se aplica` (2020-T1) | todo |
-| `situacao_inscricao` | `SITUACAO_INSCRICAO` | texto | Situação detalhada | por exemplo `INSCRITA`, `AJUIZADA`, `ENC PROTESTO`, `AJUIZ PARCELADA`, `PROTESTADA`, `EMBARGADA` | todo |
-| `receita_principal` | `RECEITA_PRINCIPAL` | texto | Receita da dívida | `Contribuições FGTS`, `Contribuições LC110 (FGTS)` | todo |
-| `data_inscricao` | `DATA_INSCRICAO` | texto | Data da inscrição, como a fonte publica | dd/mm/aaaa | todo |
-| `indicador_ajuizado` | `INDICADOR_AJUIZADO` | texto | Se a cobrança foi ajuizada | `SIM`, `NAO` | todo |
-| `valor_consolidado` | `VALOR_CONSOLIDADO` | decimal | Valor consolidado da inscrição na data da fotografia | R$ | todo |
-| `regiao_pgfn` | — (nome do CSV) | texto | Código tirado do nome do CSV dentro do ZIP; veja os cuidados de uso | ver cuidados de uso | todo |
-| `cnpj_basico` | — (gerada) | texto | Raiz de oito dígitos do CNPJ; nula para pessoa física | 8 dígitos | todo |
-| `ano` | — (partição) | inteiro | Ano do trimestre | — | todo |
-| `trimestre` | — (partição) | inteiro | Trimestre | 1 a 4 | todo |
+| `cpf_cnpj_devedor` | `CPF_CNPJ` | texto | CPF ou CNPJ do devedor, como a fonte publica, sem máscara nem separação no lake: o CNPJ vem formatado (99.999.999/9999-99, 18 caracteres) e o CPF vem mascarado (XXX999.999XX, 12 caracteres), de modo que a coluna mistura os dois formatos. Para a raiz do CNPJ use cnpj_basico. | — | 2020-T1 a 2026-T3 |
+| `tipo_pessoa` | `TIPO_PESSOA` | texto | Natureza do devedor: Pessoa física ou Pessoa jurídica. | — | 2020-T1 a 2026-T3 |
+| `tipo_devedor` | `TIPO_DEVEDOR` | texto | Papel do devedor na inscrição; nas fotografias publicadas todos são Principal. | — | 2020-T1 a 2026-T3 |
+| `nome_devedor` | `NOME_DEVEDOR` | texto | Nome da pessoa física ou razão social da pessoa jurídica, como a fonte publica. | — | 2020-T1 a 2026-T3 |
+| `sigla_uf_unidade_responsavel` | `UF_UNIDADE_RESPONSAVEL` | texto | UF da unidade responsável pela inscrição, só nos trimestres até 2022-T3 (nula nos demais); a fonte usa NA quando não há UF. | — | 2020-T1 a 2022-T3 |
+| `sigla_uf_devedor` | `UF_DEVEDOR` | texto | UF do devedor, só nos trimestres desde 2022-T4 (nula nos anteriores); a fonte usa Si quando não há informação. Não é a UF da unidade responsável. | — | 2022-T4 a 2026-T3 |
+| `nome_unidade_responsavel` | `UNIDADE_RESPONSAVEL` | texto | Nome da unidade responsável pela inscrição, como a fonte publica (em geral o nome de uma UF ou uma região da PGFN, como 3ª REGIÃO). | — | 2020-T1 a 2026-T3 |
+| `nome_entidade_responsavel` | `ENTIDADE_RESPONSAVEL` | texto | Entidade responsável pela inscrição: PGFN ou CAIXA. | — | 2020-T1 a 2026-T3 |
+| `nome_unidade_inscricao` | `UNIDADE_INSCRICAO` | texto | Nome da unidade de inscrição, como a fonte publica (nome de uma UF, de uma cidade ou de uma região da PGFN). | — | 2020-T1 a 2026-T3 |
+| `numero_inscricao` | `NUMERO_INSCRICAO` | texto | Número da inscrição em dívida ativa, como texto para preservar zeros à esquerda e prefixos de letras. | — | 2020-T1 a 2026-T3 |
+| `tipo_situacao_inscricao` | `TIPO_SITUACAO_INSCRICAO` | texto | Grupo da situação da inscrição (por exemplo, Em cobrança, Benefício Fiscal, Garantia). | — | 2020-T1 a 2026-T3 |
+| `situacao_inscricao` | `SITUACAO_INSCRICAO` | texto | Situação detalhada da inscrição (por exemplo, INSCRITA, AJUIZADA, ATIVA AJUIZADA); a lista muda entre trimestres. | — | 2020-T1 a 2026-T3 |
+| `receita_principal` | `RECEITA_PRINCIPAL` | texto | Receita da dívida: Contribuições FGTS ou Contribuições LC110 (FGTS). | — | 2020-T1 a 2026-T3 |
+| `data_inscricao` | `DATA_INSCRICAO` | data | Data da inscrição em dívida ativa. | — | 2020-T1 a 2026-T3 |
+| `foi_ajuizada` | `INDICADOR_AJUIZADO` | lógico | Indica se a cobrança da inscrição foi ajuizada (SIM) ou não (NAO). | — | 2020-T1 a 2026-T3 |
+| `valor_consolidado` | `VALOR_CONSOLIDADO` | decimal | Valor consolidado da inscrição na data da fotografia, em reais, com duas casas decimais. | R$ | 2020-T1 a 2026-T3 |
+| `cnpj_basico` | `cnpj_basico` | texto | Raiz de oito dígitos do CNPJ, derivada de cpf_cnpj_devedor pelo conversor (não existe no arquivo da fonte); nula para pessoa física, cujo CPF vem mascarado. | — | 2020-T1 a 2026-T3 |
+| `codigo_regiao_pgfn` | `codigo_regiao_pgfn` | texto | Código tirado do nome do CSV dentro do ZIP da fonte (não existe no conteúdo do arquivo): número da região da PGFN (1 a 6), -9 ou NA. Não é confiável como região: nos CSVs por UF anteriores a 2022-T4 quase todos recebem 1. | — | 2020-T1 a 2026-T3 |
 
 ## No lake
 
 - Dataset `pgfn/fgts`, particionado por `ano` e `trimestre`; um Parquet por CSV do ZIP.
-- Todas as colunas são lidas como texto; só `valor_consolidado` vira decimal. O texto é decodificado de Windows-1252 para UTF-8.
-- Nomes de coluna normalizados (minúsculas, sem acento); a coluna de UF tem dois nomes, conforme a era.
-- `cnpj_basico` e `regiao_pgfn` são acrescentadas pelo conversor.
+- O Parquet é tipado e os nomes das colunas vêm do contrato de colunas do fetcher (`contratos/fgts.columns.toml`), que também guarda o nome de cada coluna na fonte. `data_inscricao` é `date`, `valor_consolidado` é `decimal(18,2)` (exato, com ponto decimal na fonte), `foi_ajuizada` é lógica (`SIM`/`NAO`) e o resto é texto. Uma coluna nova na fonte faz a conversão do arquivo falhar até o contrato declará-la; um valor que não converte derruba o arquivo quando passa de 0,1% das linhas.
+- `cpf_cnpj_devedor` fica como a fonte publica, sem máscara nem separação: o CNPJ vem formatado (`99.999.999/9999-99`, 18 caracteres) e o CPF mascarado (`XXX999.999XX`, 12 caracteres), na mesma coluna.
+- O texto é decodificado de Windows-1252 para UTF-8; os poucos bytes que o Windows-1252 deixa indefinidos viram o caractere de controle de mesmo código, sem perda.
+- Cada arquivo traz as duas colunas de UF; a que não existe na era do arquivo fica nula.
+- `cnpj_basico` é acrescentada: os oito primeiros caracteres do CNPJ, quando o documento tem 14 posições depois de tirar a pontuação; CPF mascarado fica sem ela.
+- `codigo_regiao_pgfn` é acrescentada a partir do nome do CSV.
 - CSVs só com cabeçalho são ignorados.
+- Nomes das versões anteriores do lake (texto): `cpf_cnpj` → `cpf_cnpj_devedor`, `uf_unidade_responsavel` → `sigla_uf_unidade_responsavel`, `uf_devedor` → `sigla_uf_devedor`, `unidade_responsavel` → `nome_unidade_responsavel`, `indicador_ajuizado` → `foi_ajuizada`, `regiao_pgfn` → `codigo_regiao_pgfn`, `entidade_responsavel` → `nome_entidade_responsavel`, `unidade_inscricao` → `nome_unidade_inscricao`. As demais colunas mantêm o nome, e `valor_consolidado` era `double`, `data_inscricao` e `indicador_ajuizado` eram texto.
 
 ## Cuidados de uso
 
 - **Fotografias, não fluxo.** Cada trimestre é o estoque inteiro; compare estoques entre trimestres e não some trimestres.
-- **`regiao_pgfn` não é confiável como região.** Em 2020-T1 os CSVs por UF recebem todos o valor `1`, e só o CSV `NA` mantém o valor próprio (conferido: valores `1` e `NA`). Em 2022-T4 aparecem `1` a `6` e `-9`; em 2026-T3, `1` a `6` e `NA`. A fonte não explica `-9` nem `NA`.
-- **Duas colunas de UF**, conforme a era: `uf_unidade_responsavel` (até 2022-T3, com `NA` para a Caixa em 2020-T1) e `uf_devedor` (desde 2022-T4). Não as una sem decidir o significado.
+- **`codigo_regiao_pgfn` não é confiável como região.** Em 2020-T1 os CSVs por UF recebem todos o valor `1`, e só o CSV `NA` mantém o valor próprio (conferido: valores `1` e `NA`). Em 2022-T4 aparecem `1` a `6` e `-9`; em 2026-T3, `1` a `6` e `NA`. A fonte não explica `-9` nem `NA`.
+- **Duas colunas de UF**, conforme a era: `sigla_uf_unidade_responsavel` (até 2022-T3, com `NA` para a Caixa em 2020-T1) e `sigla_uf_devedor` (desde 2022-T4, com `Si` quando a fonte não informa a UF do devedor). Não as una sem decidir o significado.
 - **Grupo de situação.** `Não se aplica` só aparece em 2020-T1 (16 linhas); a lista de `situacao_inscricao` também muda entre trimestres.
+- **CPF e CNPJ na mesma coluna.** `cpf_cnpj_devedor` mistura o CNPJ formatado (18 caracteres) e o CPF mascarado (12 caracteres).
 - **Pessoa física:** o nome do devedor vem completo mesmo com o CPF mascarado; trate-o como dado pessoal.
 - **Duas receitas.** `Contribuições FGTS` e `Contribuições LC110 (FGTS)` são receitas distintas na fonte; separe-as ao analisar valores.
 
@@ -125,7 +128,7 @@ Valor consolidado e número de inscrições por entidade responsável e receita,
 import duckdb
 
 duckdb.sql("""
-    SELECT entidade_responsavel, receita_principal,
+    SELECT nome_entidade_responsavel, receita_principal,
            count(*) AS inscricoes,
            round(sum(valor_consolidado) / 1e6, 1) AS valor_mi
     FROM read_parquet('lake/pgfn/fgts/**/*.parquet', hive_partitioning = true, union_by_name = true)
