@@ -86,21 +86,31 @@ class Case:
     rows: tuple[str, ...]
     schema: dict[str, str]
     first_row: dict[str, object]
+    # colunas do contrato que o cabeçalho não traz: não são gravadas (analytics 0.24.0)
+    # e ficam em quantilica.missing_columns
+    omitidas: tuple[str, ...] = ()
 
     @property
     def csv(self) -> str:
         return "\n".join((self.header, *self.rows)) + "\n"
 
 
-_COMUM = {
-    "cpf_cnpj_devedor": "string",
-    "tipo_pessoa": "string",
-    "tipo_devedor": "string",
-    "nome_devedor": "string",
-    "sigla_uf_unidade_responsavel": "string",
-    "sigla_uf_devedor": "string",
-    "nome_unidade_responsavel": "string",
-}
+_UF_ANTIGA = "sigla_uf_unidade_responsavel"
+_UF_NOVA = "sigla_uf_devedor"
+
+
+def _comum(uf: str) -> dict[str, str]:
+    """Colunas comuns, na ordem do contrato, com a coluna de UF da era do cabeçalho."""
+    return {
+        "cpf_cnpj_devedor": "string",
+        "tipo_pessoa": "string",
+        "tipo_devedor": "string",
+        "nome_devedor": "string",
+        uf: "string",
+        "nome_unidade_responsavel": "string",
+    }
+
+
 _FINAL = {
     "data_inscricao": DATE,
     "foi_ajuizada": "bool",
@@ -117,17 +127,17 @@ CASES = (
         header=HEADER_SIDA_ANTIGO,
         rows=(ROW_SIDA_ANTIGO, ROW_SIDA_ANTIGO_2),
         schema={
-            **_COMUM,
+            **_comum(_UF_ANTIGA),
             "numero_inscricao": "string",
             "tipo_situacao_inscricao": "string",
             "situacao_inscricao": "string",
             "receita_principal": "string",
             **_FINAL,
         },
+        omitidas=(_UF_NOVA,),
         first_row={
             "cpf_cnpj_devedor": "XXX781.528XX",
             "sigla_uf_unidade_responsavel": "RO",
-            "sigla_uf_devedor": None,
             "numero_inscricao": "0470500030372",
             "data_inscricao": date(2005, 5, 16),
             "foi_ajuizada": True,
@@ -143,16 +153,16 @@ CASES = (
         header=HEADER_PREV_NOVO,
         rows=(ROW_PREV_NOVO,),
         schema={
-            **_COMUM,
+            **_comum(_UF_NOVA),
             "numero_inscricao": "string",
             "tipo_situacao_inscricao": "string",
             "situacao_inscricao": "string",
             "tipo_credito": "string",
             **_FINAL,
         },
+        omitidas=(_UF_ANTIGA,),
         first_row={
             "cpf_cnpj_devedor": "00.608.189/0001-08",
-            "sigla_uf_unidade_responsavel": None,
             "sigla_uf_devedor": "MG",
             "data_inscricao": date(2015, 7, 26),
             "foi_ajuizada": False,
@@ -167,7 +177,7 @@ CASES = (
         header=HEADER_FGTS_ANTIGO,
         rows=(ROW_FGTS_ANTIGO,),
         schema={
-            **_COMUM,
+            **_comum(_UF_ANTIGA),
             "nome_entidade_responsavel": "string",
             "nome_unidade_inscricao": "string",
             "numero_inscricao": "string",
@@ -176,6 +186,7 @@ CASES = (
             "receita_principal": "string",
             **_FINAL,
         },
+        omitidas=(_UF_NOVA,),
         first_row={
             "nome_entidade_responsavel": "PGFN",
             "nome_unidade_inscricao": "CEARA",
@@ -300,7 +311,11 @@ def test_dataset_is_converted_with_names_and_types_of_the_contract(
     schema = pq.read_schema(parquet)
     assert {f.name: str(f.type) for f in schema} == case.schema
     # Ordem das colunas = ordem do contrato.
-    assert schema.names == [f.name for f in contrato(case.dataset_id).fields]
+    assert schema.names == [
+        f.name for f in contrato(case.dataset_id).fields if f.name not in case.omitidas
+    ]
+    faltam = json.loads(schema.metadata[b"quantilica.missing_columns"])
+    assert sorted(faltam) == sorted(case.omitidas)
     for f in schema:
         assert not pa.types.is_large_string(f.type), f.name
         assert not pa.types.is_null(f.type), f.name
@@ -388,8 +403,8 @@ def test_uf_columns_of_the_two_eras_stay_apart(tmp_path: Path) -> None:
         for p in _parquets(lake, "sida")
     }
     assert by_ano["ano=2022"]["sigla_uf_unidade_responsavel"] == "RO"
-    assert by_ano["ano=2022"]["sigla_uf_devedor"] is None
-    assert by_ano["ano=2026"]["sigla_uf_unidade_responsavel"] is None
+    assert "sigla_uf_devedor" not in by_ano["ano=2022"]  # era antiga: coluna omitida
+    assert "sigla_uf_unidade_responsavel" not in by_ano["ano=2026"]  # era nova
     assert by_ano["ano=2026"]["sigla_uf_devedor"] == "AC"
     assert check_dataset(lake / SOURCE_ID / "sida") == []
 

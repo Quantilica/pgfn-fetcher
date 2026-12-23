@@ -101,7 +101,7 @@ A fonte não publica dicionário. As descrições abaixo vêm dos nomes das colu
 - O Parquet é tipado e os nomes das colunas vêm do contrato de colunas do fetcher (`contratos/sida.columns.toml`), que também guarda o nome de cada coluna na fonte. `data_inscricao` é `date`, `valor_consolidado` é `decimal(18,2)` (exato, com ponto decimal na fonte), `foi_ajuizada` é lógica (`SIM`/`NAO`) e o resto é texto. Uma coluna nova na fonte faz a conversão do arquivo falhar até o contrato declará-la; um valor que não converte derruba o arquivo quando passa de 0,1% das linhas.
 - `cpf_cnpj_devedor` fica como a fonte publica, sem máscara nem separação: o CNPJ vem formatado (`99.999.999/9999-99`, 18 caracteres) e o CPF mascarado (`XXX999.999XX`, 12 caracteres), na mesma coluna.
 - O texto é decodificado de Windows-1252 para UTF-8; os poucos bytes que o Windows-1252 deixa indefinidos viram o caractere de controle de mesmo código, sem perda.
-- Cada arquivo traz as duas colunas de UF; a que não existe na era do arquivo fica nula.
+- Cada arquivo traz as duas colunas de UF; a que não existe na era do arquivo não é gravada e fica em `quantilica.missing_columns` no rodapé.
 - `cnpj_basico` é acrescentada: os oito primeiros caracteres do CNPJ, quando o documento tem 14 posições depois de tirar a pontuação; CPF mascarado fica sem ela.
 - `codigo_regiao_pgfn` é acrescentada a partir do nome do CSV.
 - CSVs só com cabeçalho são ignorados.

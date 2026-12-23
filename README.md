@@ -57,7 +57,7 @@ Cada dataset (`sida`, `previdenciario`, `fgts`) tem um contrato de colunas, um a
 - Um valor que não converte para o tipo derruba o arquivo quando passa de 0,1% das linhas; abaixo disso vira nulo e é contado no rodapé. Antes, um `valor_consolidado` ilegível virava nulo sem aviso.
 - `valor_consolidado` é decimal com 18 dígitos e duas casas, na fonte com ponto decimal; um valor acima de 10^16 reais ou com vírgula decimal falha a conversão.
 - `cpf_cnpj_devedor` guarda o documento como a fonte publica, sem máscara nem separação: CNPJ formatado (18 caracteres) e CPF mascarado (12 caracteres) na mesma coluna. `cnpj_basico` (raiz do CNPJ) e `codigo_regiao_pgfn` (tirado do nome do CSV) são acrescentadas pelo conversor.
-- A UF do devedor (`sigla_uf_devedor`, desde 2022-T4) e a UF da unidade responsável (`sigla_uf_unidade_responsavel`, até 2022-T3) são colunas distintas: cada arquivo traz as duas, e a que não existe na era fica nula.
+- A UF do devedor (`sigla_uf_devedor`, desde 2022-T4) e a UF da unidade responsável (`sigla_uf_unidade_responsavel`, até 2022-T3) são colunas distintas: cada arquivo traz só a da sua era, e a outra fica fora do Parquet, listada em `quantilica.missing_columns` (leia o dataset com união por nome para ver as duas).
 - Mudar a versão do contrato (`contract_version`) faz o próximo `convert` reconverter os arquivos, sem `--force`.
 
 ## Falha de descoberta
