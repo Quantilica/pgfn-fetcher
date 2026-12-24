@@ -379,3 +379,46 @@ def test_bruto_de_dataset_desconhecido_e_erro_e_nao_vai_para_o_sida(
     assert "outro_2026-T03@20261101.zip" in res.errors[0]
     assert "desconhecido" in res.errors[0]
     assert not list(lake_dir.rglob("*.parquet"))
+
+
+def _prev_com_nome(nome: bytes) -> bytes:
+    return (
+        b"CPF_CNPJ;NOME_DEVEDOR;TIPO_PESSOA;SITUACAO_INSCRICAO;VALOR_CONSOLIDADO\n"
+        b"98765432000188;" + nome + b";Pessoa f\xedsica;Em cobran\xe7a;1.00\n"
+    )
+
+
+def test_byte_indefinido_no_cp1252_passa_como_controle_c1(tmp_path: Path) -> None:
+    """0x81, 0x8D, 0x8F, 0x90 e 0x9D nao existem no cp1252: viram o C1 de mesmo codigo
+    pelo caminho real de leitura (a conversao), sem erro e sem U+FFFD."""
+    for byte in (0x81, 0x8D, 0x8F, 0x90, 0x9D):
+        raw_dir = tmp_path / f"raw{byte:x}" / "previdenciario"
+        raw_dir.mkdir(parents=True)
+        zip_path = raw_dir / "previdenciario_2024-T3@20261101.zip"
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.writestr(
+                "arquivo_lai_PREV_1_202409.csv",
+                _prev_com_nome(b"A\x80" + bytes([byte])),
+            )
+        lake_dir = tmp_path / f"lake{byte:x}"
+        lake_dir.mkdir()
+
+        res = converter.convert(raw_dir.parent, lake_dir)
+        assert not res.errors, (hex(byte), res.errors)
+        assert res.converted == 1
+        df = _lake_rows(lake_dir / "pgfn" / "previdenciario")
+        assert df["nome_devedor"].to_list() == ["A€" + chr(byte)]
+
+
+def test_byte_definido_no_cp1252_continua_igual(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw" / "previdenciario"
+    raw_dir.mkdir(parents=True)
+    with zipfile.ZipFile(raw_dir / "previdenciario_2024-T3@20261101.zip", "w") as zf:
+        zf.writestr("arquivo_lai_PREV_1_202409.csv", _prev_com_nome(b"A\xc7\xc3O \x80"))
+    lake_dir = tmp_path / "lake"
+    lake_dir.mkdir()
+
+    res = converter.convert(raw_dir.parent, lake_dir)
+    assert not res.errors, res.errors
+    df = _lake_rows(lake_dir / "pgfn" / "previdenciario")
+    assert df["nome_devedor"].to_list() == ["AÇÃO €"]

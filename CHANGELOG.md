@@ -21,6 +21,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - O extra `analysis` passa a depender de um `quantilica-analytics` (e de um `quantilica-core`) com contrato de colunas tipado (`DataContract.from_toml`, `SCHEMA_VERSION`); os pisos de versão são fixados na release.
 - A mensagem de erro de conversão de um arquivo passa a ficar em uma linha, com a coluna que falhou e os exemplos do motor.
 
+### Corrigido
+
+- `lake`: o tratador de bytes que o cp1252 deixa indefinidos (0x81, 0x8D, 0x8F, 0x90, 0x9D) nunca valia, porque o CPython reporta esse erro como `charmap`; um CSV com um desses bytes virava erro de conversão em vez de passar o byte como o caractere C1 de mesmo código.
+
 ## [0.5.0] - 2026-12-16
 
 ### Adicionado
