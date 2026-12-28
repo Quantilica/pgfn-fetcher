@@ -5,7 +5,7 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [0.6.0] - 2026-12-28
 
 ### Adicionado
 
@@ -18,8 +18,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - `valor_consolidado` ilegível deixa de virar nulo em silêncio: acima de 0,1% das linhas do arquivo a conversão falha, com a coluna na mensagem; abaixo disso o valor vira nulo e a contagem fica em `quantilica.cast_nulls`. Um valor com vírgula decimal (a fonte usa ponto) conta como falha, em vez de ser trocado por ponto.
 - Uma coluna do CSV que o contrato não declara faz a conversão do arquivo falhar, com o nome da coluna na mensagem; antes ela era gravada como texto.
 - O conteúdo do CSV chega ao motor com o cabeçalho cru e sem as colunas `ano` e `trimestre` (que já eram chaves de partição); `cnpj_basico` passa a reconhecer também o CNPJ alfanumérico (14 posições com letras) depois de tirar a pontuação.
-- O extra `analysis` passa a depender de um `quantilica-analytics` (e de um `quantilica-core`) com contrato de colunas tipado (`DataContract.from_toml`, `SCHEMA_VERSION`); os pisos de versão são fixados na release.
+- O extra `analysis` passa a depender de um `quantilica-analytics` (e de um `quantilica-core`) com contrato de colunas tipado (`DataContract.from_toml`, `SCHEMA_VERSION`): os pisos são `quantilica-analytics>=0.24.0` (era 0.15.0) e `quantilica-core>=0.38.0` (era 0.19.0).
 - A mensagem de erro de conversão de um arquivo passa a ficar em uma linha, com a coluna que falhou e os exemplos do motor.
+- O índice próprio do pacote passa a vir antes do PyPI na resolução do `uv`: o que o índice hospeda vem só dele (um homônimo registrado no PyPI não é escolhido) e o que ele não hospeda cai no PyPI.
+- Publicação: a tag precisa ser a versão do `pyproject.toml` e a suíte (matriz completa, `pyright` bloqueante) tem de passar antes de compilar e publicar.
+- CI: o push e o PR rodam Python 3.12 e 3.14 (a matriz completa, com o 3.13, fica na tag e no agendamento); o `ruff` ganha teto de complexidade (o código que já passava do limite fica listado e a lista só diminui); os hooks de `pre-commit` e `pre-push` usam o `ruff` já instalado, sem `uv run`.
+- README e `docs/README.md` descrevem o Parquet tipado e o contrato de colunas.
 
 ### Corrigido
 
