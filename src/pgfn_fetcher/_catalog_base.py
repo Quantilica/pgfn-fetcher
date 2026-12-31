@@ -43,51 +43,6 @@ class GroupInfo:
         }
 
 
-def static_dataset(
-    group: str,
-    *,
-    id: str,
-    name: str,
-    url: str,
-    ext: str = "csv",
-) -> DatasetEntry:
-    """Construct a static (single-file) dataset entry."""
-    return DatasetEntry(
-        id=id,
-        base_id=id,
-        name=name,
-        url=url,
-        ext=ext,
-        group=group,
-    )
-
-
-def annual_datasets(
-    group: str,
-    *,
-    base_id: str,
-    name_template: str,
-    url_template: str,
-    start_year: int,
-    end_year: int | None = None,
-    ext: str = "csv",
-) -> list[DatasetEntry]:
-    """Construct annual dataset entries."""
-    end = end_year or dt.date.today().year
-    return [
-        DatasetEntry(
-            id=f"{base_id}_{y}",
-            base_id=base_id,
-            name=name_template.format(year=y),
-            url=url_template.format(year=y),
-            ext=ext,
-            group=group,
-            year=y,
-        )
-        for y in range(start_year, end + 1)
-    ]
-
-
 def quarterly_datasets(
     group: str,
     *,

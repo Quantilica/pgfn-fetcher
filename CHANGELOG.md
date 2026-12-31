@@ -5,6 +5,12 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Removido
+
+- Auxiliares de catálogo sem chamador no módulo interno `_catalog_base` (`static_dataset` e `annual_datasets`). O catálogo não muda.
+
 ## [0.6.0] - 2026-12-28
 
 ### Adicionado
