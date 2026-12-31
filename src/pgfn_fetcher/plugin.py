@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from quantilica.cli.sdk import CheckPlanItem, FetcherApp, make_resolve_groups
+from quantilica.core.lazy_convert import lazy_lake_convert
 from quantilica.core.registry import FetcherInfo
 from quantilica.core.sync import FreshnessPolicy
 
@@ -183,22 +184,11 @@ for _info in fetcher.app.registered_commands:
         _info.callback = _tolerar_falha_de_descoberta(_info.callback)
 
 
-def convert(
-    input_dir: Path,
-    lake_dir: Path,
-    *,
-    dataset: list[str] | None = None,
-    force: bool = False,
-) -> Any:
-    """Converte arquivos brutos de pgfn para o lake Hive (Parquet)."""
-    try:
-        from pgfn_fetcher import lake
-    except ImportError as exc:
-        raise ImportError(
-            "Conversão para o lake requer o extra 'analysis'. "
-            "Instale com: quantilica install pgfn --extra analysis"
-        ) from exc
-    return lake.converter.convert(input_dir, lake_dir, datasets=dataset, force=force)
+convert = lazy_lake_convert(
+    "pgfn_fetcher",
+    install_name="pgfn",
+    doc="Converte arquivos brutos de pgfn para o lake Hive (Parquet).",
+)
 
 
 fetcher.command_convert(convert)

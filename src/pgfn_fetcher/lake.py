@@ -21,14 +21,13 @@ import unicodedata
 import zipfile
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from functools import cache
-from importlib import resources
 from pathlib import Path
 from typing import cast
 
 try:
     import polars as pl
     from quantilica.analytics.lake import ConvertResult, LakeWriter, output_id
+    from quantilica.analytics.lake_comum import load_packaged_contract, one_line
     from quantilica.analytics.schema import DataContract
     from quantilica.core.lake import (
         SCHEMA_VERSION,
@@ -50,8 +49,6 @@ SOURCE_ID = "pgfn"
 DATASETS = ["sida", "previdenciario", "fgts"]
 
 CONTRACTS_PACKAGE = "pgfn_fetcher"
-CONTRACTS_DIR = "contratos"
-CONTRACT_SUFFIX = ".columns.toml"
 
 #: Colunas que o conversor acrescenta (não existem no CSV da fonte); o contrato as
 #: declara com estes mesmos nomes em ``nome_na_fonte``.
@@ -59,7 +56,6 @@ COLUNA_CNPJ_BASICO = "cnpj_basico"
 COLUNA_REGIAO = "codigo_regiao_pgfn"
 
 
-@cache
 def contrato(dataset_id: str) -> DataContract:
     """Return the packaged column contract of ``dataset_id`` (cached).
 
@@ -70,16 +66,7 @@ def contrato(dataset_id: str) -> DataContract:
         FileNotFoundError: The dataset has no packaged contract.
         ContratoInvalido: The contract breaks the rules of a typed contract.
     """
-    resource = (
-        resources.files(CONTRACTS_PACKAGE)
-        / CONTRACTS_DIR
-        / f"{dataset_id}{CONTRACT_SUFFIX}"
-    )
-    if not resource.is_file():
-        raise FileNotFoundError(
-            f"sem contrato de colunas empacotado para {dataset_id!r}"
-        )
-    return DataContract.from_toml(resource.read_text(encoding="utf-8"))
+    return load_packaged_contract(CONTRACTS_PACKAGE, dataset_id)
 
 
 def _norm_col(col_name: str) -> str:
@@ -341,17 +328,6 @@ def _saidas_em_dia(
     return len(saidas)
 
 
-def _one_line(exc: BaseException, limit: int = 1500) -> str:
-    """The error message on one line, so a cast failure keeps its column and examples.
-
-    The writer's message for a failed cast lists the columns on the lines after the
-    first; keeping only the first would hide which column broke.
-    """
-    parts = [line.strip() for line in str(exc).splitlines() if line.strip()]
-    text = " ".join(parts) if parts else repr(exc)
-    return text if len(text) <= limit else text[: limit - 1] + "…"
-
-
 class PgfnLakeConverter:
     """Converts PGFN Dívida Ativa open data ZIPs into Universal Hive Parquet Lake."""
 
@@ -513,7 +489,7 @@ class PgfnLakeConverter:
                 except Exception as exc:
                     res.errors.append(
                         f"Erro ao converter PGFN {label} em {raw_file.name}: "
-                        f"{_one_line(exc)}"
+                        f"{one_line(exc)}"
                     )
 
         return res
