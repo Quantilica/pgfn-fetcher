@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 import pytest
-from quantilica.cli import sdk
+from quantilica.cli import discovery, sdk
 from quantilica.cli.sdk import CheckPlanItem, FetcherApp
 from test_discovery import FakeHttp, _pages
 from typer.testing import CliRunner
 
-from pgfn_fetcher import catalog, plugin
+from pgfn_fetcher import catalog
 from pgfn_fetcher.client import PgfnClient
 from pgfn_fetcher.plugin import app, fetcher
 
@@ -28,7 +29,7 @@ host_conta_listing_error = pytest.mark.skipif(
 @pytest.fixture(autouse=True)
 def estado_limpo(monkeypatch: pytest.MonkeyPatch) -> None:
     """O app é um singleton: ``list``/``check`` de outros testes anotam falhas."""
-    fetcher._falhas_descoberta.clear()
+    fetcher.discovery.pending.clear()
     monkeypatch.setattr(catalog, "_REPORT", None)
 
 
@@ -133,22 +134,21 @@ def test_falha_so_vale_para_o_dataset_pedido(
 def test_apelido_do_grupo_tambem_conta(
     tmp_path: Path, download_simulado: list[str]
 ) -> None:
-    fetcher._falhas_descoberta.clear()
-    assert fetcher.listar_grupo("fgts")
-    assert list(fetcher._falhas_descoberta) == ["fgts"]
-    fetcher._falhas_descoberta.clear()
-    fetcher.listar_grupo("tributaria")  # alias de sida: sem falha
-    assert fetcher._falhas_descoberta == {}
+    fetcher.discovery.pending.clear()
+    assert discovery.list_group(fetcher, "fgts", tolerant=False)
+    assert list(fetcher.discovery.pending) == ["fgts"]
+    fetcher.discovery.pending.clear()
+    discovery.list_group(fetcher, "tributaria", tolerant=False)  # alias de sida
+    assert fetcher.discovery.pending == {}
 
 
 @pytest.mark.usefixtures("fgts_sumiu")
 def test_falha_nao_vaza_para_o_download_seguinte(tmp_path: Path) -> None:
-    fetcher.listar_grupo("fgts")
-    assert fetcher._falhas_descoberta
-    _, total, erros = fetcher.download_datasets([], tmp_path)
-    assert total == 1 and len(erros) == 1
-    assert fetcher._falhas_descoberta == {}
-    assert fetcher.download_datasets([], tmp_path) == (0, 0, [])
+    discovery.list_group(fetcher, "fgts", tolerant=False)
+    assert fetcher.discovery.pending
+    assert len(discovery.take_errors(fetcher)) == 1
+    assert fetcher.discovery.pending == {}
+    assert discovery.take_errors(fetcher) == []
 
 
 @pytest.mark.usefixtures("fgts_sumiu")
@@ -166,7 +166,7 @@ def test_check_com_falha_sai_0_e_grava_o_item_no_plano(tmp_path: Path) -> None:
     assert erro["entry"]["error_class"] == "ArquivoAusente"
     assert "Dados_abertos_Previdenciario.zip" in erro["entry"]["error"]
     assert any(i["action"] == "download" for i in itens)  # plano dos demais
-    assert fetcher._falhas_descoberta == {}  # o check não deixa pendência
+    assert fetcher.discovery.pending == {}  # o check não deixa pendência
 
 
 @host_conta_listing_error
@@ -176,7 +176,7 @@ def test_plano_e_sync_from_plan_saem_3_com_o_erro(
 ) -> None:
     res, plano = _check(tmp_path, "fgts")
     assert res.exit_code == 0
-    fetcher._falhas_descoberta.clear()
+    fetcher.discovery.pending.clear()
     resumo = tmp_path / "resumo.json"
     res = runner.invoke(
         app,
@@ -199,10 +199,8 @@ def test_plano_e_sync_from_plan_saem_3_com_o_erro(
 
 @pytest.mark.usefixtures("fgts_sumiu")
 def test_tolerancia_so_vale_dentro_do_check(tmp_path: Path) -> None:
-    assert plugin._TOLERANT_LISTING is False
     _check(tmp_path, "fgts")
-    assert plugin._TOLERANT_LISTING is False  # restaurada
-    entradas = fetcher.listar_grupo("fgts")
+    entradas = discovery.list_group(fetcher, "fgts", tolerant=False)
     assert all(e.get("type") != "listing-error" for e in entradas)
 
 
@@ -211,3 +209,47 @@ def test_check_sem_falha_nao_tem_item_de_erro(tmp_path: Path) -> None:
     assert res.exit_code == 0, res.output
     itens = json.loads(plano.read_text())["items"]
     assert itens and all(i["reason"] != "listing-error" for i in itens)
+
+
+@pytest.fixture
+def tudo_sumiu(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nenhum trimestre traz arquivo algum: falha total."""
+    pages = {
+        nome: html if nome == "raiz" else "<html></html>"
+        for nome, html in _pages().items()
+    }
+    for nome in re.findall(r"\d{4}_trimestre_\d{2}", pages["raiz"]):
+        pages[nome] = "<html></html>"
+    report = catalog.discover_entries(
+        PgfnClient(client=FakeHttp(pages))  # type: ignore[arg-type]
+    )
+    monkeypatch.setattr(catalog, "_REPORT", report)
+
+
+@pytest.mark.parametrize("comando", ["sync", "pipeline"])
+@pytest.mark.parametrize("cenario", ["fgts_sumiu", "tudo_sumiu"])  # parcial e total
+def test_dry_run_com_falha_de_descoberta_sai_1(
+    tmp_path: Path,
+    request: pytest.FixtureRequest,
+    download_simulado: list[str],
+    comando: str,
+    cenario: str,
+) -> None:
+    request.getfixturevalue(cenario)
+    resumo = tmp_path / "resumo.json"
+    res = runner.invoke(
+        app,
+        [
+            comando,
+            "fgts",
+            "-o",
+            str(tmp_path / "bruto"),
+            "--dry-run",
+            "--summary-json",
+            str(resumo),
+        ],
+    )
+    assert res.exit_code == 1, res.output
+    erros = json.loads(resumo.read_text())["errors"]
+    assert erros and all(e["id"].startswith("descoberta:fgts:") for e in erros)
+    assert download_simulado == []
