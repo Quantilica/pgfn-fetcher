@@ -103,7 +103,7 @@ def leituras(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[str]:
     monkeypatch.setattr(io, "open", io_open_espiado)
     monkeypatch.setattr(Path, "open", path_open_espiado)
     monkeypatch.setattr(zipfile, "ZipFile", espia("zipfile", zipfile.ZipFile))
-    for nome in ("_member_as_utf8", "_csv_member_names", "_member_frame"):
+    for nome in ("membro_em_utf8", "membros_csv", "_member_frame"):
         monkeypatch.setattr(lake_mod, nome, espia(nome, getattr(lake_mod, nome)))
     monkeypatch.setattr(pl, "scan_csv", espia("scan_csv", pl.scan_csv))
     monkeypatch.setattr(
@@ -148,7 +148,7 @@ def test_force_reconverte(tmp_path: Path, leituras: list[str]) -> None:
 
     r = converter.convert(raw, lake, datasets=["sida"], force=True)
     assert (r.converted, r.skipped, r.errors) == (3, 0, [])
-    assert "_member_as_utf8" in leituras
+    assert "membro_em_utf8" in leituras
 
 
 def test_bruto_novo_converte_e_o_antigo_segue_em_dia(

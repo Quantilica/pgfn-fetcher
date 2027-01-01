@@ -11,23 +11,24 @@ error; so is a value that does not parse, beyond the contract's tolerance.
 
 from __future__ import annotations
 
-import codecs
 import hashlib
 import logging
-import os
 import re
-import tempfile
-import unicodedata
 import zipfile
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
 
 try:
     import polars as pl
     from quantilica.analytics.lake import ConvertResult, LakeWriter, output_id
-    from quantilica.analytics.lake_comum import load_packaged_contract, one_line
+    from quantilica.analytics.lake_comum import (
+        load_packaged_contract,
+        membro_em_utf8,
+        membros_csv,
+        nome_simples,
+        one_line,
+    )
     from quantilica.analytics.schema import DataContract
     from quantilica.core.lake import (
         SCHEMA_VERSION,
@@ -69,58 +70,12 @@ def contrato(dataset_id: str) -> DataContract:
     return load_packaged_contract(CONTRACTS_PACKAGE, dataset_id)
 
 
-def _norm_col(col_name: str) -> str:
-    s = unicodedata.normalize("NFKD", col_name)
-    s = s.encode("ascii", "ignore").decode("ascii")
-    return re.sub(r"[^a-z0-9]+", "_", s.lower()).strip("_")
-
-
 logger = logging.getLogger(__name__)
 
 # Encoding declarado de cada dataset (o mesmo em todos os membros do ZIP):
 # Os tres datasets vem em cp1252 (Windows-1252). O previdenciario tambem: os 27
 # ZIPs de 2020-T1 a 2026-T3 nao sao UTF-8 valido (ex.: "cobrança", "física").
 ENCODINGS = {"sida": "cp1252", "previdenciario": "cp1252", "fgts": "cp1252"}
-_CHUNK = 1 << 20
-
-
-def _c1_passthrough(err: UnicodeError) -> tuple[str, int]:
-    """Bytes que o cp1252 deixa indefinidos (0x81, 0x8D, 0x8F, 0x90, 0x9D) viram o
-    caractere de controle C1 de mesmo codigo (o mapeamento do latin-1): sem perda e
-    sem U+FFFD. Qualquer outro erro continua sendo erro."""
-    # ``codecs.register_error`` entrega ``UnicodeError``; aqui so chega
-    # ``UnicodeDecodeError`` (o handler e do decodificador).
-    assert isinstance(err, UnicodeDecodeError)
-    # O decodificador cp1252 do Python reporta o erro com encoding "charmap".
-    if err.encoding.lower().replace("-", "").replace("_", "") not in (
-        "cp1252",
-        "charmap",
-    ):
-        raise err
-    return "".join(chr(b) for b in err.object[err.start : err.end]), err.end
-
-
-codecs.register_error("quantilica_c1", _c1_passthrough)
-
-
-def _transcode_to_utf8(source, dest: Path, encoding: str) -> None:
-    """Copia ``source`` (arquivo binario) para ``dest`` em UTF-8, em blocos.
-
-    Decodificacao estrita: byte invalido levanta ``UnicodeDecodeError`` (o membro
-    vira erro contado) em vez de ser trocado por U+FFFD. Memoria constante.
-    """
-    errors = (
-        "quantilica_c1"
-        if encoding.lower() in ("cp1252", "windows-1252")
-        else ("strict")
-    )
-    # utf-8-sig tira o BOM; as quebras de linha passam intactas (newline="").
-    codec = "utf-8-sig" if encoding.lower() in ("utf-8", "utf8") else encoding
-    decoder = codecs.getincrementaldecoder(codec)(errors=errors)
-    with open(dest, "w", encoding="utf-8", newline="") as out:
-        while chunk := source.read(_CHUNK):
-            out.write(decoder.decode(chunk))
-        out.write(decoder.decode(b"", final=True))
 
 
 def _is_data_csv(filename: str) -> bool:
@@ -132,19 +87,6 @@ def _is_data_csv(filename: str) -> bool:
     if base.startswith(("~$", "._", "md5_")):
         return False
     return base.endswith(".csv")
-
-
-def _csv_member_names(path: Path) -> list[str] | None:
-    """Nomes dos CSVs do ZIP; ``None`` quando ``path`` nao e um ZIP."""
-    with open(path, "rb") as f:
-        if not f.read(4).startswith(b"PK"):
-            return None
-    with zipfile.ZipFile(path) as zf:
-        return [
-            i.filename
-            for i in zf.infolist()
-            if not i.is_dir() and _is_data_csv(i.filename)
-        ]
 
 
 def _member_keys(
@@ -166,26 +108,6 @@ def _member_keys(
             digest = hashlib.sha1(m.encode("utf-8")).hexdigest()[:8]
             keys[m] = f"{key}__{digest}"
     return keys
-
-
-@contextmanager
-def _member_as_utf8(path: Path, name: str | None, encoding: str) -> Iterator[Path]:
-    """CSV de um membro (ou do proprio arquivo) em UTF-8 num diretorio temporario.
-
-    Streaming: o membro nunca e lido inteiro na memoria. ``QUANTILICA_LAKE_SCRATCH``
-    move o temporario para outro disco, como no LakeWriter.
-    """
-    with tempfile.TemporaryDirectory(
-        dir=os.environ.get("QUANTILICA_LAKE_SCRATCH") or None
-    ) as tmp:
-        dest = Path(tmp) / "membro.csv"
-        if name is None:
-            with open(path, "rb") as fh:
-                _transcode_to_utf8(fh, dest, encoding)
-        else:
-            with zipfile.ZipFile(path) as zf, zf.open(name) as fh:
-                _transcode_to_utf8(fh, dest, encoding)
-        yield dest
 
 
 def _extract_year_quarter(filename: str) -> tuple[int, int] | None:
@@ -257,7 +179,7 @@ def _member_frame(csv_path: Path, member_name: str) -> pl.LazyFrame | None:
     # CNPJ basico para pessoas juridicas: 14 posicoes depois de tirar a pontuacao.
     # O SIDA de 2026-T3 traz "84.461.748/0001-81"; trimestres antigos, so digitos.
     # CPF mascarado ("XXX735.623XX") tem 11 posicoes e fica sem cnpj_basico.
-    cpf_cnpj = next((c for c in columns if _norm_col(c) == "cpf_cnpj"), None)
+    cpf_cnpj = next((c for c in columns if nome_simples(c) == "cpf_cnpj"), None)
     if cpf_cnpj is not None:
         limpo = pl.col(cpf_cnpj).str.replace_all(r"[.\-/\s]", "")
         lf = lf.with_columns(
@@ -427,7 +349,7 @@ class PgfnLakeConverter:
                 continue
 
             try:
-                names = _csv_member_names(raw_file)
+                names = membros_csv(raw_file, _is_data_csv)
             except (OSError, zipfile.BadZipFile) as exc:
                 res.errors.append(f"PGFN {raw_file.name}: ZIP ilegivel: {exc}")
                 continue
@@ -469,7 +391,7 @@ class PgfnLakeConverter:
                     ):
                         res.skipped += 1
                         continue
-                    with _member_as_utf8(raw_file, name, enc) as csv_path:
+                    with membro_em_utf8(raw_file, name, enc) as csv_path:
                         lf = _member_frame(csv_path, name or raw_file.name)
                         if lf is None:
                             continue
