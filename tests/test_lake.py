@@ -9,8 +9,9 @@ from pathlib import Path
 import polars as pl
 import pytest
 from quantilica.analytics.lake import check_dataset
+from quantilica.analytics.lake_comum import membros_csv, transcodificar_para_utf8
 
-from pgfn_fetcher.lake import _csv_member_names, _transcode_to_utf8, converter
+from pgfn_fetcher.lake import _is_data_csv, converter
 
 
 def test_converter_metadata() -> None:
@@ -223,7 +224,7 @@ def test_transcodificacao_utf8_estrita_levanta_em_byte_invalido(tmp_path: Path) 
     src = tmp_path / "origem.csv"
     src.write_bytes(b"CPF_CNPJ;NOME_DEVEDOR\n98765432000189;A\xc7\xc3O\n")
     with src.open("rb") as fh, pytest.raises(UnicodeDecodeError):
-        _transcode_to_utf8(fh, tmp_path / "destino.csv", "utf-8")
+        transcodificar_para_utf8(fh, tmp_path / "destino.csv", "utf-8")
 
 
 def test_leitura_nao_carrega_o_membro_inteiro(tmp_path: Path, monkeypatch) -> None:
@@ -317,7 +318,7 @@ def test_membros_de_zip_filtram_sufixo_e_lixo(tmp_path: Path) -> None:
             "leia-me.txt",
         ):
             zf.writestr(name, "a;b\n1;2\n")
-    assert _csv_member_names(zip_path) == ["dados_01.csv", "SUB/Dados_02.CSV"]
+    assert membros_csv(zip_path, _is_data_csv) == ["dados_01.csv", "SUB/Dados_02.CSV"]
 
 
 def test_zip_prev_menos1_e_prev1_nao_colidem(tmp_path: Path) -> None:
