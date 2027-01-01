@@ -38,9 +38,8 @@ analysis = [
     # write_polars(contract=)) e depende da omissão da coluna do contrato que a fonte
     # não traz, no quantilica-analytics 0.24.0.
     # 0.25.0: quantilica.analytics.lake_comum (load_packaged_contract, one_line).
-    # PENDENTE (release): o código usa peças de quantilica.analytics.lake_comum que
-    # ainda não foram publicadas; subir o piso para a versão que as trouxer.
-    "quantilica-analytics>=0.25.0",
+    # 0.32.0: quantilica.analytics.lake_comum (membros_csv, membro_em_utf8).
+    "quantilica-analytics>=0.32.0",
 ]
 
 [project.urls]
